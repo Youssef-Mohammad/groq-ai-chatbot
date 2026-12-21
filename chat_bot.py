@@ -39,9 +39,24 @@ class ChatBot:
         response = self.llm.chat.completions.create(
             model="openai/gpt-oss-20b",
             messages=self.messages,
+            stream=True,
         )
 
-        response_text = response.choices[0].message.content
+        response_text = ""
+
+        for chunk in response:
+            if chunk.choices:
+                delta = chunk.choices[0].delta.content
+                if delta:
+                    print(delta, end="", flush=True)
+                    response_text += delta
+
+            if chunk.usage is not None and chunk.usage.total_tokens is not None:
+                self.total_tokens_used += chunk.usage.total_tokens
+                self.input_tokens_used += chunk.usage.prompt_tokens
+                self.output_tokens_used += chunk.usage.completion_tokens
+
+        print()  # Print a newline after the response is complete
 
         self.messages.append(
             {
@@ -49,11 +64,6 @@ class ChatBot:
                 "content": response_text,
             },
         )
-
-        if response.usage is not None and response.usage.total_tokens is not None:
-            self.total_tokens_used += response.usage.total_tokens
-            self.input_tokens_used += response.usage.prompt_tokens
-            self.output_tokens_used += response.usage.completion_tokens
 
         return response_text
 
@@ -70,20 +80,19 @@ class ChatBot:
                 break
 
             token_count = len(encoding.encode(user_input))
-            if token_count > 10:
+            if token_count > 46000:
                 print(
-                    "Your input exceeds the maximum token limit of 10. Please enter a shorter message."
+                    "Your input exceeds the maximum token limit of 46000. Please enter a shorter message."
                 )
                 continue
 
-            if self.total_tokens_used > 300:
+            if self.total_tokens_used > 46000:
                 print(
-                    "You have exceeded the maximum token limit of 300. Please start a new chat session."
+                    "You have exceeded the maximum token limit of 46000. Please start a new chat session."
                 )
                 break
 
-            bot_response = self.bot(user_input)
-            print(f"Bot: {bot_response}")
+            self.bot(user_input)
 
     def report(self):
         for message in self.messages:
